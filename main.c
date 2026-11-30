@@ -1,13 +1,32 @@
 #define UNICODE
 #define _UNICODE
-#include <time.h>
-#include <stdio.h>
-#include <ctype.h>
 #include <windows.h>
-#include <winuser.h>
-#include <tchar.h>
-#include <math.h>
-#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include "bars.h"
+#include "sorting.h"
+
+#define IDT_SORT 1
+
+typedef struct {
+	const SortAlgorithm *algo;
+	int i, j;
+	int stepCount;
+	int running;
+	int finished;
+
+	LARGE_INTEGER freq;
+	LARGE_INTEGER tStart, tEnd;
+	LARGE_INTEGER animAccum;
+	double totalMs;
+	double sortMs;
+} SortState;
+
+static SortState g_state;
+static HWND g_hwnd;
+
+
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	switch (uMsg) {
