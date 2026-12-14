@@ -1,75 +1,67 @@
-#define UNICODE
-#define _UNICODE
-#include <windows.h>
-#include <stdio.h>
+#include "algorithms.h"
 #include <stdlib.h>
+#include <ctype.h>
+#include <string.h>
+#include <stdio.h>
 #include <time.h>
-#include "bars.h"
-#include "sorting.h"
 
-#define IDT_SORT 1
-
-typedef struct {
-	const SortAlgorithm *algo;
-	int i, j;
-	int stepCount;
-	int running;
-	int finished;
-
-	LARGE_INTEGER freq;
-	LARGE_INTEGER tStart, tEnd;
-	LARGE_INTEGER animAccum;
-	double totalMs;
-	double sortMs;
-} SortState;
-
-static SortState g_state;
-static HWND g_hwnd;
-
-
-
-LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-	switch (uMsg) {
-		case WM_DESTROY:
-			PostQuitMessage(0);
-			return 0;
-		case WM_PAINT:
-			PAINTSTRUCT ps;
-			HDC hdc = BeginPaint(hwnd, &ps);
-			FillRect(hdc, &ps.rcPaint, (HBRUSH)(COLOR_WINDOW + 1));
-			EndPaint(hwnd, &ps);
-			return 0;
+int main(int argc, char *argv[]) {
+	if (argc < 3) return 1;
+	const SortingAlgorithm *list[] = {
+		&bubbleSort, &selectionSort, &insertionSort, &mergeSort,
+	};
+	const SortingAlgorithm *found[4] = {NULL};
+	for(int i = 1; i < argc - 1; i++) {
+		for(char *c = argv[i]; *c; c++) {
+			*c = tolower((unsigned char)*c);
+		}
 	}
-	return DefWindowProc(hwnd, uMsg, wParam, lParam);
-}
-
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow){
-	const wchar_t CLASS_NAME[] = L"MAIN WINDOW";
-	
-	// FIRST: Register window
-	WNDCLASS wc = {0};
-	wc.lpfnWndProc = WindowProc;
-	wc.hInstance = hInstance;
-	wc.lpszClassName = CLASS_NAME;
-	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-	wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-	RegisterClass(&wc);
-	
-	// SECOND: Create window
-	HWND hwnd = CreateWindowEx(
-		0, CLASS_NAME, L"SORTING ALGORITHIMS IN C", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 800, 600, NULL, NULL, hInstance, NULL);
-
-	if(hwnd==NULL) return 0;
-
-	// THIRD: Display window
-	ShowWindow(hwnd, nCmdShow);
-
-	// FOURTH: Message loop
-	MSG msg;
-	while(GetMessage(&msg, NULL, 0, 0) > 0) {
-		TranslateMessage(&msg);
-		DispatchMessage(&msg);
+	for (int i = 1; i < argc - 1; i++) {
+		if (strcmp("bubble", argv[i]) == 0) {
+			found[0] = &bubbleSort;
+		} else if (strcmp("insertion", argv[i]) == 0) {			
+			found[1] = &insertionSort;
+		} else if (strcmp("merge", argv[i]) == 0) {
+			found[2] = &mergeSort;
+		} else if (strcmp("selection", argv[i]) == 0) {
+			found[3] = &selectionSort;
+		} else {return 1;}
 	}
-	return msg.wParam;
+	const char *filename = argv[argc - 1];
+	FILE *file_pointer = fopen(filename, "r");
+	if (!file_pointer) return 1;
+	size_t size_of_array = 2, amount = 0;
+	int *arr = malloc(size_of_array * sizeof *arr);
+	int number;
+	while (fscanf(file_pointer, "%d", &number) == 1) {
+		if (amount == size_of_array) {
+			size_of_array *= 2;
+			int *tmp = realloc(arr, size_of_array * sizeof *tmp);
+			if (!tmp) {
+				free(arr);
+				fclose(file_pointer);
+				return 1;
+			}
+			arr = tmp;
+		}
+		arr[amount++] = number;
+	}
+	fclose(file_pointer);
+	for (int i = 0; i < 4; i++) {
+		if (!found[i]) continue;
+		int *copy_of_array = malloc(amount * sizeof *copy_of_array);
+		struct timespec time_before, time_after;
+		clock_gettime(CLOCK_MONOTONIC, &time_before);
+		for(int reruns = 100; reruns > 0; reruns--){
+			memcpy(copy_of_array, arr, amount * sizeof *copy_of_array);
+			found[i]->sort(copy_of_array, amount);
+		}
+		clock_gettime(CLOCK_MONOTONIC, &time_after);
+		double total_ms = (time_after.tv_sec - time_before.tv_sec) * 1000 + (time_after.tv_nsec - time_before.tv_nsec) / 1000000.0;
+		double avg_ms = total_ms / 100;
+		free(copy_of_array);
+		printf("%s:    %lfms\n", found[i]->name, avg_ms);
+	}
+	free(arr);
+	return 0;
 }
-
