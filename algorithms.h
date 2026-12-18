@@ -10,4 +10,5 @@ extern const SortingAlgorithm bubbleSort;
 extern const SortingAlgorithm selectionSort;
 extern const SortingAlgorithm insertionSort;
 extern const SortingAlgorithm mergeSort;
+extern const SortingAlgorithm quickSort;
 #endif

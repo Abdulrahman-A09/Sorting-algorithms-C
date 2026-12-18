@@ -6,7 +6,6 @@ static void insertion_sort(int *arr, int count) {
 		int j = i;
 		while (j > 0 && arr[j - 1] > tmp) {
 			arr[j] = arr[j - 1];
-			arr[i] = arr[j];
 			j--;
 		}
 		arr[j] = tmp;
